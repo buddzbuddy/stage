@@ -58,6 +58,19 @@ services:
       Finik__WebhookUrl: ${FRONTEND_ORIGIN:-https://topoz.kg}/api/v1/subscriptions/payments/webhook/finik
       Finik__ReturnUrl: "${FRONTEND_ORIGIN:-https://topoz.kg}/subscription/subscriptions/{subscriptionId}?view=payment&invoice={invoiceId}&from=finik"
       Finik__KeepOpen: ${FINIK_KEEP_OPEN:-false}
+      # Unset variables keep Google sign-in off: the site shows no Google button until the client id is set.
+      ExternalSignIn__Google__ClientIds__0: ${GOOGLE_CLIENT_ID:-}
+      # Unset variables keep letters in the emulator's journal, so a host without SMTP settings never sends mail.
+      Email__Mode: ${EMAIL_MODE:-emulator}
+      Email__Smtp__Host: ${EMAIL_SMTP_HOST:-}
+      Email__Smtp__Port: ${EMAIL_SMTP_PORT:-587}
+      Email__Smtp__Security: ${EMAIL_SMTP_SECURITY:-starttls}
+      Email__Smtp__Username: ${EMAIL_SMTP_USERNAME:-}
+      Email__Smtp__Password: ${EMAIL_SMTP_PASSWORD:-}
+      Email__Smtp__FromAddress: ${EMAIL_FROM_ADDRESS:-}
+      Email__Smtp__FromName: ${EMAIL_FROM_NAME:-TOPOZ}
+      EmailConfirmation__LinkUrl: "${FRONTEND_ORIGIN:-https://topoz.kg}/email-confirmation#token={token}"
+      Registration__RequireEmailConfirmation: ${REQUIRE_EMAIL_CONFIRMATION:-false}
       AI__OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       EmbeddingService__BaseUrl: ${EMBEDDING_SERVICE_URL:-http://host.docker.internal:8092}
       Discovery__Enabled: ${DISCOVERY_ENABLED:-false}

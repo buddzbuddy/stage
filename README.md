@@ -194,7 +194,7 @@ Clients keep trusting the panel and Grafana: Caddy issues the certificate for th
 
 ## Environment
 
-Development, the test subscription offer and registration without phone confirmation remain enabled; SMS mode and payments through Finik Beta are described below. Embedding settings are unchanged; no embedding service is started here.
+Development, the test subscription offer and registration without phone confirmation remain enabled; SMS mode, payments through Finik Beta, sign-in through Google and email letters are described below. Embedding settings are unchanged; no embedding service is started here.
 
 ### SMS
 
@@ -297,3 +297,30 @@ To turn Finik on:
 Invoices issued before the switch keep the mock: a dispatcher still simulates their payment, while simulating a Finik invoice answers 409 `provider_mismatch`. The site `topoz-web:0.1.1` knows neither `provider` nor `paymentUrl`: it can show a Finik invoice's QR, which encodes the payment page, and shows its payment code as «Не предоставлен». The «Оплатить в Finik» button and the screen after the return come with the site version the site team builds from the page «Оплата через Finik для сайта TOPOZ».
 
 To roll back, set `SUBSCRIPTION_PAYMENT_MODE` to `test` or delete it, open a new PowerShell window and run `.\restart.ps1`; if the new image itself fails, also set the image tags in `.env.stage` back to the previous ones. The previous image works with the migrated database. New invoices then go to the mock, and Finik's invoices wait: their webhooks get 503 and come again once the mode is `finik`. To keep crediting the Finik invoices already shown, set `FINIK_KEEP_OPEN=true` with the rollback of the mode and keep the Finik variables and the key file: Finik's webhooks are then credited while new invoices go to the mock. The previous image does not know `FINIK_KEEP_OPEN` and closes Finik outside the `finik` mode.
+
+### Sign-in through Google and email letters
+
+Without the variables below, Google sign-in is off and letters stay in the emulator's journal: `https://topoz.kg/api/v1/auth/external-providers` lists no provider, so the site shows no Google button, and a letter the site asks for reaches no inbox; the staff route `/api/v1/test/email/messages?email=` shows it with its link. Registration and the profile keep taking an email without a letter while `REQUIRE_EMAIL_CONFIRMATION` is unset. The release goes in the steps of the table «На проде» in `docs/external-sign-in-plan.md` of the kyzmet_mvp repository, and each step is undone by its own variable.
+
+Put the variables into `.env.stage` and single-quote a value with `$`. A Windows variable of the same name overrides the file: delete it, open a new PowerShell window and run `.\restart.ps1`.
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | Client id of the Web application client in the Google Cloud project; the server lists Google once it is set |
+| `EMAIL_MODE` | `smtp` sends letters; `emulator` or unset keeps the journal; `disabled` refuses every letter |
+| `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT` | Address and port of the mail service; 587 when the port is unset |
+| `EMAIL_SMTP_SECURITY` | `starttls` when unset; `tls` for a service on port 465 |
+| `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD` | Sign-in to the mail service, set together |
+| `EMAIL_FROM_ADDRESS` | Sender address on a domain whose SPF, DKIM and DMARC name that service |
+| `EMAIL_FROM_NAME` | Sender name, `TOPOZ` when unset |
+| `REQUIRE_EMAIL_CONFIRMATION` | `true` takes an email at registration and a new email in the profile only through the link of a letter |
+
+`EMAIL_MODE=smtp` with an incomplete setting stops the API at startup with a message naming the section, and Caddy waits for its healthcheck, so the site is down meanwhile: read the message with the `logs` command of the Finik section, then fix the variable or go back to `emulator`. A letter the service refuses answers the site 400 `email_unavailable`; the API log names the SMTP command and its status, never the letter. Before the first letter from this host, check that a test letter reaches Gmail and Mail.ru and not their spam.
+
+`REQUIRE_EMAIL_CONFIRMATION=true` while `EMAIL_MODE` is not `smtp` stops registration by email, and the API warns about it at startup. Turn it on only after letters go through `smtp`.
+
+The link of a letter leads to `${FRONTEND_ORIGIN}/email-confirmation#token=…`, the page the site builds from «Вход через Google и email для сайта TOPOZ». If the site team names another route, change `EmailConfirmation__LinkUrl` in `docker-compose-stage.yml`.
+
+Google shows its button only on the origins listed in the client: `https://topoz.kg` and the address of the check stand. A client id the server does not know makes the API refuse the site's tokens with 400 `external_token_invalid`.
+
+To roll back, delete the variable of the step and run `.\restart.ps1`. Without `GOOGLE_CLIENT_ID` the button disappears, and an account registered through Google cannot sign in until it comes back, unless it has confirmed a phone; without `EMAIL_MODE=smtp` letters go to the journal again; without `REQUIRE_EMAIL_CONFIRMATION` registration takes an email without a letter. The previous API image works with the migrated database, which only gains tables and a column.
