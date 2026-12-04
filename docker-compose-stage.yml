@@ -71,6 +71,13 @@ services:
       Email__Smtp__FromName: ${EMAIL_FROM_NAME:-TOPOZ}
       EmailConfirmation__LinkUrl: "${FRONTEND_ORIGIN:-https://topoz.kg}/email-confirmation#token={token}"
       Registration__RequireEmailConfirmation: ${REQUIRE_EMAIL_CONFIRMATION:-false}
+      # Unset variables keep the Telegram bot off: the site hides its section, and nothing reaches Telegram.
+      TelegramBot__Mode: ${TELEGRAM_BOT_MODE:-disabled}
+      TelegramBot__Token: ${TELEGRAM_BOT_TOKEN:-}
+      TelegramBot__Username: ${TELEGRAM_BOT_USERNAME:-}
+      TelegramBot__SiteUrl: ${FRONTEND_ORIGIN:-https://topoz.kg}
+      TelegramBot__Notices__Dispatchers__Enabled: ${TELEGRAM_BOT_DISPATCHERS:-true}
+      TelegramBot__Notices__Masters__Enabled: ${TELEGRAM_BOT_MASTERS:-true}
       AI__OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       EmbeddingService__BaseUrl: ${EMBEDDING_SERVICE_URL:-http://host.docker.internal:8092}
       Discovery__Enabled: ${DISCOVERY_ENABLED:-false}

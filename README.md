@@ -194,7 +194,7 @@ Clients keep trusting the panel and Grafana: Caddy issues the certificate for th
 
 ## Environment
 
-Development, the test subscription offer and registration without phone confirmation remain enabled; SMS mode, payments through Finik Beta, sign-in through Google and email letters are described below. Embedding settings are unchanged; no embedding service is started here.
+Development, the test subscription offer and registration without phone confirmation remain enabled; SMS mode, payments through Finik Beta, sign-in through Google and email letters, and Telegram notices to dispatchers and masters are described below. Embedding settings are unchanged; no embedding service is started here.
 
 ### SMS
 
@@ -324,3 +324,26 @@ The link of a letter leads to `${FRONTEND_ORIGIN}/email-confirmation#token=…`,
 Google shows its button only on the origins listed in the client: `https://topoz.kg` and the address of the check stand. A client id the server does not know makes the API refuse the site's tokens with 400 `external_token_invalid`.
 
 To roll back, delete the variable of the step and run `.\restart.ps1`. Without `GOOGLE_CLIENT_ID` the button disappears, and an account registered through Google cannot sign in until it comes back, unless it has confirmed a phone; without `EMAIL_MODE=smtp` letters go to the journal again; without `REQUIRE_EMAIL_CONFIRMATION` registration takes an email without a letter. The previous API image works with the migrated database, which only gains tables and a column.
+
+### Telegram notices to dispatchers and masters
+
+Without the variables below, the Telegram bot is off: `https://topoz.kg/api/v1/notifications/telegram` answers `available: false`, so the site hides its «Уведомления в Telegram» section, and nothing reaches Telegram. This bot is not the Telegram Gateway of the codes above and needs none of its variables. With it on, a dispatcher or a master links their own chat from the profile or by sharing their phone with the bot, and gets the subscription notices that wait for them, each with an «Открыть» button to the site. The bot, its texts and switches are described in `usta/backend/docs/telegram-bot-development.md` of the kyzmet_mvp repository, the decision in ADR 0014.
+
+Before turning it on, the privacy policy and the offer must say that the object's address and the problem description go to Telegram, and dispatchers and masters must know how to link: open the bot, press Start, share the phone.
+
+Each environment has its own bot: a second API reading the same bot gets 409 from Telegram and stops reading, so the API with the bot runs as one copy, and the bot of this host is never used anywhere else. Create it at @BotFather as the page above describes: `/newbot`, a description, the commands `start` and `stop`, `/setjoingroups` → Disable, and no webhook. Put the variables into `.env.stage`, like the Google ones; a Windows variable of the same name overrides the file.
+
+| Variable | Value |
+| --- | --- |
+| `TELEGRAM_BOT_MODE` | `live` turns the bot on; `disabled` or unset keeps it off |
+| `TELEGRAM_BOT_TOKEN` | Token BotFather gave the bot |
+| `TELEGRAM_BOT_USERNAME` | Username of the bot without `@`, ending in `bot` |
+| `TELEGRAM_BOT_DISPATCHERS`, `TELEGRAM_BOT_MASTERS` | `false` stops the messages of that role; `true` when unset |
+
+Then run `.\restart.ps1`. The «Открыть» button leads to `FRONTEND_ORIGIN` with the route of the notice. `live` with a missing or malformed token or username stops the API at startup with a message naming the setting, and Caddy waits for its healthcheck, so the site is down meanwhile: read the message with the `logs` command of the Finik section, then fix the variable or delete `TELEGRAM_BOT_MODE`. A token Telegram refuses, or a webhook left on the bot, does not stop the API: the bot reads nothing, retries every minute and names the refusal in the API log, while the site still offers the link. So after a restart, link a dispatcher's chat from the profile and check that the bot answers «Готово».
+
+A single kind of notice is switched off by a line in the `environment` of `api` in `docker-compose-stage.yml`, for example `TelegramBot__Notices__Masters__CallRework: "false"`; the page above lists the keys. A key that names no role or kind, or a value other than `true` or `false`, stops the API at startup, so a typo never switches a notice off silently. Messages of a switched-off role or kind are dropped, and switching it back on does not resend them.
+
+Prometheus counts the messages in `telegram_bot_messages_total` by `role`, `kind` and `outcome`: `sent`; `no_chat` for a recipient without a linked chat; `chat_gone` when the person blocked the bot, which unlinks the chat; `retry` and `given_up` when Telegram does not answer, retried after 1, 5 and 15 minutes; `switched_off`; `expired`. If the token leaks, revoke it with `/revoke` at @BotFather, put the new one into `.env.stage` and run `.\restart.ps1`.
+
+To roll back, set `TELEGRAM_BOT_MODE=disabled` or delete it, then run `.\restart.ps1`: the site hides the section, the API drops queued messages without sending them, and linked chats stay for the next start. The previous API image works with the migrated database, which only gains tables.
